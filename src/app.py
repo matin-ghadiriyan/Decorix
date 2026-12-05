@@ -10,10 +10,10 @@ class App():
         self._Handlers = Handler()
         self._User = User()
 
-    def b(self) -> Before:return self._Befores
-    def a(self) -> After:return self._Afters
-    def f(self) -> Finally:return self._Finallys
-    def h(self) -> Handler:return self._Handlers
+    def before(self) -> Before:return self._Befores
+    def after(self) -> After:return self._Afters
+    def _finally(self) -> Finally:return self._Finallys
+    def handler(self) -> Handler:return self._Handlers
 
     class Model(U):...
     def user(self) -> User:return self._User
