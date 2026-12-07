@@ -1,40 +1,64 @@
 # Decorix
 
-**Decorix** is a Python library focused on function decorators and hook-based execution management.
+**Decorix** is a Python library designed to simplify function execution management through decorators.
 
-It provides a structured way to execute custom functions before, after, and finally around the execution of another function. It also includes an exception-handling mechanism that allows developers to capture and process error information.
+It provides reusable hooks, exception handling, retry mechanisms, and user session management.
 
 ## Features
 
-- **Before Hooks:** Execute registered functions before the decorated function.
-- **After Hooks:** Execute registered functions after successful function execution and receive its return value.
-- **Finally Hooks:** Execute registered functions when the decorated function finishes, whether it succeeds or raises an exception.
-- **Exception Handler:** Capture exception information and pass it to registered handler functions.
-- **Multiple Hooks:** Register different hooks using separate keys.
-- **Reusable Decorators:** Apply registered hooks to multiple functions.
-- **Function Metadata Preservation:** Preserve the original function metadata using `functools.wraps`.
+- **Before Hooks:** Execute custom functions before the decorated function.
+- **After Hooks:** Execute custom functions after successful execution and access the return value.
+- **Finally Hooks:** Execute custom functions regardless of whether the decorated function succeeds or raises an exception.
+- **Exception Handler:** Capture exception details and pass them to registered handler functions.
+- **Retry:** Automatically retry failed function executions with configurable delays and backoff.
+- **User Management:** Handle user registration, login, logout, and password changes.
+- **Reusable Decorators:** Register and reuse callbacks through named keys.
+- **Metadata Preservation:** Preserve decorated function metadata using `functools.wraps`.
 
-## Hook Types
+## Requirements
 
-| Hook | Description |
-|---|---|
-| `Before` | Runs before the original function. |
-| `After` | Runs after successful execution and receives the return value. |
-| `Finally` | Runs when the function finishes, including when an exception occurs. |
-| `Handler` | Captures exceptions and provides their information to a registered callback. |
+- Python 3.9 or newer
+- Werkzeug (required by the user management module)
+
+## Installation
+
+Decorix is currently under development. Until its package configuration is finalized, use it from the source repository.
+
+```bash
+git clone https://github.com/matin-ghadiriyan/Decorix.git
+cd Decorix
+```
+
+Install the runtime dependency:
+
+```bash
+pip install werkzeug
+```
 
 ## Usage
 
-The following examples assume that a configured Decorix instance is available as `app`.
+### Initialize Decorix
+
+```python
+from src import Decorix
+
+app = Decorix()
+```
+
+## Hooks
+
+Decorix provides four hook mechanisms: `Before`, `After`, `Finally`, and `Handler`.
 
 ### 1. Before Hook
 
+Executes registered callbacks before the decorated function.
+
 ```python
-app.b().register(
-    start=lambda: print("Before execution")
+app.before().register(
+    start=lambda: print("Starting execution...")
 )
 
-@app.b().before("start")
+@app.before().before("start")
 def worker():
     print("Working...")
 
@@ -43,14 +67,16 @@ worker()
 
 ### 2. After Hook
 
-After hooks receive the return value of the decorated function.
+Executes registered callbacks after successful function execution.
+
+The callback receives the original function's return value.
 
 ```python
-app.a().register(
+app.after().register(
     result=lambda value: print("Result:", value)
 )
 
-@app.a().after("result")
+@app.after().after("result")
 def worker():
     return "Task completed"
 
@@ -59,14 +85,14 @@ worker()
 
 ### 3. Finally Hook
 
-Finally hooks execute even when the decorated function raises an exception.
+Executes registered callbacks when the decorated function finishes, whether it succeeds or raises an exception.
 
 ```python
-app.f().register(
+app._finally().register(
     finish=lambda: print("Execution finished")
 )
 
-@app.f()._finally("finish")
+@app._finally()._finally("finish")
 def worker():
     print("Working...")
     return "Done"
@@ -74,24 +100,29 @@ def worker():
 worker()
 ```
 
-### 4. Exception Handling
+### 4. Exception Handler
 
-The Handler mechanism provides access to exception details.
+The Handler mechanism captures exceptions and passes their information to a registered callback.
 
 ```python
-app.h().register(
-    error=lambda error, message, traceback, exception:
-        print(f"Error: {error}")
+app.handler().register(
+    error=lambda error, message, traceback, exception: print(
+        f"Error: {error}",
+        f"Message: {message}",
+        f"Traceback: {traceback}",
+        f"Exception: {exception}",
+        sep="\n"
+    )
 )
 
-@app.h().handler("error")
+@app.handler().handler("error")
 def worker():
     return 12 + "hello"
 
 worker()
 ```
 
-The handler callback receives:
+The callback receives four arguments:
 
 | Argument | Description |
 |---|---|
@@ -100,14 +131,28 @@ The handler callback receives:
 | `traceback` | Full traceback as a string. |
 | `exception` | Original exception object. |
 
+**Note:** The current Handler implementation processes the exception through the registered callback and does not re-raise it.
+
 ## Combining Hooks
 
-Different hook types can be applied to the same function.
+Different hooks can be applied to the same function.
 
 ```python
-@app.b().before("start")
-@app.a().after("result")
-@app.f()._finally("finish")
+app.before().register(
+    start=lambda: print("Before execution")
+)
+
+app.after().register(
+    result=lambda value: print("Result:", value)
+)
+
+app._finally().register(
+    finish=lambda: print("Execution finished")
+)
+
+@app.before().before("start")
+@app.after().after("result")
+@app._finally()._finally("finish")
 def worker():
     print("Working...")
     return "Completed"
@@ -115,7 +160,7 @@ def worker():
 worker()
 ```
 
-For a successful execution, the intended lifecycle is:
+For a successful execution, the lifecycle is:
 
 ```text
 Before
@@ -127,23 +172,139 @@ After
 Finally
 ```
 
-If the original function raises an exception, the After hook is skipped, while the Finally hook still executes.
+If the original function raises an exception, the After callback is not executed, but the Finally callback still runs.
+
+## Retry
+
+The `Retry` class provides automatic retry functionality for functions that raise specified exceptions.
+
+```python
+from src.decorators.control import Retry
+
+retry = Retry()
+
+@retry.retry(
+    delay=1,
+    times=3,
+    exception=(ConnectionError,),
+    backoff=2,
+    max_delay=5
+)
+def connect():
+    print("Connecting...")
+    raise ConnectionError("Connection failed")
+
+connect()
+```
+
+### Retry Parameters
+
+| Parameter | Description | Default |
+|---|---|---|
+| `delay` | Initial waiting time between attempts. | `2` |
+| `times` | Maximum total number of attempts, including the first execution. | `3` |
+| `exception` | Exception types that trigger another attempt. | `(Exception,)` |
+| `backoff` | Amount added to the waiting time after each failed attempt. | `1` |
+| `max_delay` | Maximum waiting time between attempts. | `3` |
+
+You can also configure retry options for individual decorators:
+
+```python
+@retry.retry(
+    delay=1,
+    times=5,
+    exception=(ConnectionError, TimeoutError),
+    backoff=2,
+    max_delay=10
+)
+def request():
+    ...
+```
+
+## User Management
+
+Decorix includes a user management mechanism supporting registration, login, logout, and password changes.
+
+### User Registration
+
+```python
+class Account(app.Model):
+    def __init__(self, username, password):
+        super().__init__(username, password)
+
+@app.user().register
+def register():
+    return Account("matin", "password123")
+
+register()
+```
+
+### Login
+
+```python
+app.user().login("matin", "password123")
+```
+
+### Login Protection
+
+The `is_logging` decorator checks whether a user is logged in.
+
+```python
+@app.user().is_logging("matin")
+def dashboard():
+    print("Welcome!")
+    
+dashboard()
+```
+
+### Password Change
+
+```python
+app.user().change_password(
+    username="matin",
+    old_password="password123",
+    new_password="new_password"
+)
+```
+
+### Logout
+
+Register a callback to execute when the user logs out:
+
+```python
+@app.user().register_logout
+def logout_callback():
+    print("User logged out successfully")
+```
+
+Then log out:
+
+```python
+app.user().logout("matin")
+```
 
 ## Testing
 
-Decorix includes tests for hook execution and exception handling.
+Decorix uses Python's built-in `unittest` framework.
 
 Run the test suite from the project root:
 
 ```bash
-python -m test.test_hooks
+python -m unittest test.run -v
 ```
+
+The tests currently cover:
+
+- Hook execution
+- Exception handling
+- User management operations
+- Retry behavior
 
 ## Project Status
 
-Decorix is under active development.
+**Development Status: Alpha**
 
-Features, APIs, and internal implementation may change as the project evolves.
+Decorix is actively being developed. Its API and features may change in future releases.
 
 ## License
 
