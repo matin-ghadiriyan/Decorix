@@ -8,18 +8,23 @@ T = TypeVar("T" , bound=Exception)
 class Decorix(App):
     def validate(
             self,
-            error: Callable,
-            *funcs: Callable
+            error: type[Exception] | Callable[[str, Callable[[], Any], bool], Any],
+            **funcs: Callable[[], bool]
         ) -> Callable:
             """Decorator for functions"""
     
             def decorator(func: Callable) -> Callable:
     
                 @wraps(func)
-                def wrapper(*args: tuple, **kwargs: dict) -> Any:
-                    for f in funcs:
-                        if not f():
-                            return error()
+                def wrapper(*args: Any, **kwargs: Any) -> Any:
+                    for name, function in funcs.items():
+                        if not (
+                            resulte := function()
+                        ):
+                            if isinstance(error, type) and issubclass(error, Exception):
+                                raise error(f"The {name} is {resulte}")
+                            else:return error(name, function, resulte)
+                        
                     return func(*args, **kwargs)
     
                 return wrapper
