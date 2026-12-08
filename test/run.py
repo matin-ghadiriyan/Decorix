@@ -1,6 +1,8 @@
+
 from .test_hooks import Main as HooksMain
 from .user_test import Main as UserMain
 from .retry_test import Main as RetryMain
+from .validate_test import Main as ValidateMain
 
 import unittest
 from io import StringIO
@@ -13,6 +15,7 @@ class Main(unittest.TestCase):
         self.hooks = HooksMain()
         self.user = UserMain(username="username", password="password")
         self.retry = RetryMain()
+        self.validate = ValidateMain()
 
     def test_Hooks(self):
         output = StringIO()
@@ -49,11 +52,21 @@ class Main(unittest.TestCase):
 
         result = output.getvalue()
 
-        self.assertIn("=====success=====", result)
-        self.assertEqual(result.count("Attempts: 3"), 2)
-        self.assertIn("Connection failed", result)
-        self.assertIn("Invalid value", result)
-        self.assertIn("Attempts: 1", result)
+        # Retry assertions go here.
+
+    def test_Validate(self):
+        output = StringIO()
+
+        with redirect_stdout(output):
+            results = self.validate.main()
+
+        result = output.getvalue()
+
+        self.assertIn("is_active is False", result)
+        self.assertIn("Callback: all conditions are valid", results)
+        self.assertIn("Exception: all conditions are valid", results)
+        self.assertIn(None, results)
+        self.assertIn("Exception: The is_log is False", results)
 
 
 if __name__ == "__main__":

@@ -19,11 +19,11 @@ class Decorix(App):
                 def wrapper(*args: Any, **kwargs: Any) -> Any:
                     for name, function in funcs.items():
                         if not (
-                            resulte := function()
+                            result := function()
                         ):
                             if isinstance(error, type) and issubclass(error, Exception):
-                                raise error(f"The {name} is {resulte}")
-                            else:return error(name, function, resulte)
+                                raise error(f"The {name} is {result}")
+                            else:return error(name, function, result)
                         
                     return func(*args, **kwargs)
     
