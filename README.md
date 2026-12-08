@@ -2,7 +2,7 @@
 
 **Decorix** is a Python library designed to simplify function execution management through decorators.
 
-It provides reusable hooks, exception handling, retry mechanisms, and user session management.
+It provides reusable hooks, exception handling, retry mechanisms, validation, and user session management.
 
 ## Features
 
@@ -11,13 +11,14 @@ It provides reusable hooks, exception handling, retry mechanisms, and user sessi
 - **Finally Hooks:** Execute custom functions regardless of whether the decorated function succeeds or raises an exception.
 - **Exception Handler:** Capture exception details and pass them to registered handler functions.
 - **Retry:** Automatically retry failed function executions with configurable delays and backoff.
+- **Validate:** Validate multiple conditions before executing a function, with customizable exception or callback handling.
 - **User Management:** Handle user registration, login, logout, and password changes.
 - **Reusable Decorators:** Register and reuse callbacks through named keys.
 - **Metadata Preservation:** Preserve decorated function metadata using `functools.wraps`.
 
 ## Requirements
 
-- Python 3.9 or newer
+- Python 3.10 or newer
 - Werkzeug (required by the user management module)
 
 ## Installation
@@ -221,6 +222,96 @@ def request():
     ...
 ```
 
+## Validate Decorator
+
+The `validate` decorator checks multiple conditions before executing a function.
+
+Conditions are evaluated in the order they are registered. If a condition returns a falsy value, validation stops and the specified error handler is executed.
+
+### Usage
+
+```python
+def is_logged_in():
+    return True
+
+
+def is_active():
+    return True
+
+
+@app.validate(
+    error=ValueError,
+    is_logged_in=is_logged_in,
+    is_active=is_active
+)
+def dashboard():
+    return "Welcome to your dashboard!"
+
+
+print(dashboard())
+```
+
+### Error Handling
+
+The `error` argument accepts either an exception class or a callback function.
+
+**1. Using an Exception**
+
+If a condition fails, the specified exception is raised.
+
+```python
+@app.validate(
+    error=ValueError,
+    is_logged_in=lambda: False
+)
+def dashboard():
+    return "Welcome!"
+```
+
+Example exception:
+
+```text
+ValueError: The is_logged_in is False
+```
+
+**2. Using a Callback**
+
+If a condition fails, the callback is called with three arguments:
+
+| Argument | Description |
+|---|---|
+| `name` | Name of the failed condition. |
+| `function` | The condition function. |
+| `result` | The returned value of the condition. |
+
+```python
+def handle_error(name, function, result):
+    print(f"{name} is {result}")
+
+
+@app.validate(
+    error=handle_error,
+    is_logged_in=lambda: False
+)
+def dashboard():
+    return "Welcome!"
+```
+
+Output:
+
+```text
+is_logged_in is False
+```
+
+### Behavior
+
+- Conditions are executed without arguments.
+- Conditions are evaluated in registration order.
+- The first falsy result stops further validation.
+- If an exception class is provided, it is raised when validation fails.
+- If a callback is provided, it receives the failed condition's name, function, and result.
+- If all conditions pass, the decorated function executes normally.
+
 ## User Management
 
 Decorix includes a user management mechanism supporting registration, login, logout, and password changes.
@@ -232,9 +323,11 @@ class Account(app.Model):
     def __init__(self, username, password):
         super().__init__(username, password)
 
+
 @app.user().register
 def register():
     return Account("matin", "password123")
+
 
 register()
 ```
@@ -253,7 +346,8 @@ The `is_logging` decorator checks whether a user is logged in.
 @app.user().is_logging("matin")
 def dashboard():
     print("Welcome!")
-    
+
+
 dashboard()
 ```
 
@@ -299,6 +393,7 @@ The tests currently cover:
 - Exception handling
 - User management operations
 - Retry behavior
+- Validate success and failure scenarios
 
 ## Project Status
 
