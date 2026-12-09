@@ -52,7 +52,12 @@ class Main(unittest.TestCase):
 
         result = output.getvalue()
 
-        # Retry assertions go here.
+        self.assertIn("=====success=====", result)
+        self.assertIn("Attempts: 3", result)
+        self.assertIn("Connection failed", result)
+        self.assertIn("Attempts: 3", result)
+        self.assertIn("Invalid value", result)
+        self.assertIn("Attempts: 1", result)
 
     def test_Validate(self):
         output = StringIO()
