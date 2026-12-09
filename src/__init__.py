@@ -31,20 +31,31 @@ class Decorix(App):
             
             return decorator
 
-    def value(self, error:Type[T]=KeyIsNotInDictionary, **checks:Dict[str, Callable]) -> Callable:
+    def value(
+        self,
+        error: type[Exception] | Callable = KeyIsNotInDictionary,
+        **checks: Dict[str, Callable]
+    ) -> Callable:
         """Decorator for value validation"""
 
         def decorator(func: Callable) -> Callable:
             @wraps(func)
-            def wrapper(*args: tuple, **kwargs: dict) -> Any:
-                for check in checks.values():
-                    try:
-                        value = check()
-                        if not value:
-                            raise error(f"The value is {value}")
-                    except error as e:
-                        return e
-                return func(*args, **checks, **kwargs)
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                values = {}
+
+                for key, check in checks.items():
+                    value = check()
+
+                    if not value:
+                        if isinstance(error, type) and issubclass(error, Exception):
+                            raise error(f"The {key} is {value}")
+
+                        return error(key, value)
+
+                    values[key] = value
+
+                return func(*args, **values, **kwargs)
+
             return wrapper
 
         return decorator

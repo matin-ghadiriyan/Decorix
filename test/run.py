@@ -1,8 +1,8 @@
-
 from .test_hooks import Main as HooksMain
 from .user_test import Main as UserMain
 from .retry_test import Main as RetryMain
 from .validate_test import Main as ValidateMain
+from .value_test import Main as ValueMain
 
 import unittest
 from io import StringIO
@@ -16,6 +16,7 @@ class Main(unittest.TestCase):
         self.user = UserMain(username="username", password="password")
         self.retry = RetryMain()
         self.validate = ValidateMain()
+        self.value = ValueMain()
 
     def test_Hooks(self):
         output = StringIO()
@@ -73,6 +74,26 @@ class Main(unittest.TestCase):
         self.assertIn(None, results)
         self.assertIn("Exception: The is_log is False", results)
 
+    def test_Value(self):
+        output = StringIO()
+
+        with redirect_stdout(output):
+            results = self.value.main()
+
+        result = output.getvalue()
+
+        """
+        score is 0
+        Age: 20, Score: 100
+        Age: 20, Score: 100
+        None
+        Exception: The age is 0
+        """
+        self.assertIn("score is 0", result)
+        self.assertIn("Age: 20, Score: 100", results)
+        self.assertIn("Age: 20, Score: 100", results)
+        self.assertIn(None, results)
+        self.assertIn("Exception: The age is 0", results)
 
 if __name__ == "__main__":
     unittest.main()
