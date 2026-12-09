@@ -1,8 +1,7 @@
+from .decorix_test import control
 
-from src.decorators.control import Retry
 
-
-retry = Retry()
+retry = control.retry()
 
 
 class FuncsTest:
