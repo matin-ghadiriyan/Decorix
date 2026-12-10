@@ -158,8 +158,6 @@ class Main(unittest.TestCase):
         with redirect_stdout(output):
             self.timeout.main()
 
-            print("All Timeout tests passed!")
-
         result = output.getvalue()
 
         self.assertIn("All Timeout tests passed!", result)
