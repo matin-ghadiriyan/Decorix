@@ -1,5 +1,4 @@
 from .retry import Retry
-from typing import Dict
 from .queue import Queue
 
 from functools import wraps
