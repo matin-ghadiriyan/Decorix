@@ -4,7 +4,13 @@ from .decorix_test import control
 
 class Main:
 
+    """
+    A class that implements timeout functionality for tasks and tests various scenarios.
+    """
     def __init__(self) -> None:
+        """
+        Initialize the Main class with the timeout control.
+        """
         self.timeout = control.timeout
 
     def heavy_task(self, delay: float) -> str:
