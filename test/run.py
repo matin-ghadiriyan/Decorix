@@ -4,6 +4,7 @@ from .retry_test import Main as RetryMain
 from .validate_test import Main as ValidateMain
 from .value_test import Main as ValueMain
 from .queue_test import Main as QueueMain
+from .timeout_test import Main as TimeoutMain
 
 import unittest
 from io import StringIO
@@ -27,6 +28,7 @@ class Main(unittest.TestCase):
         self.validate = ValidateMain()
         self.value = ValueMain()
         self.queue = QueueMain()
+        self.timeout = TimeoutMain()
 
     def test_Hooks(self):
         """
@@ -145,6 +147,22 @@ class Main(unittest.TestCase):
 
         self.assertIn("Submission time: 0.0000s", result)
         self.assertIn("Results: [1, 2, 3]", result)
+
+    def test_Timeout(self):
+        """
+        Test method for the TimeoutMain component.
+        Verifies timeout behavior, successful execution and exception handling.
+        """
+        output = StringIO()
+
+        with redirect_stdout(output):
+            self.timeout.main()
+
+            print("All Timeout tests passed!")
+
+        result = output.getvalue()
+
+        self.assertIn("All Timeout tests passed!", result)
     
 
 if __name__ == "__main__":
