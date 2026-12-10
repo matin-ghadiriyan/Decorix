@@ -3,6 +3,7 @@ from .user_test import Main as UserMain
 from .retry_test import Main as RetryMain
 from .validate_test import Main as ValidateMain
 from .value_test import Main as ValueMain
+from .queue_test import Main as QueueMain
 
 import unittest
 from io import StringIO
@@ -11,14 +12,27 @@ from contextlib import redirect_stdout
 
 class Main(unittest.TestCase):
 
+    """
+    Main test class that inherits from unittest.TestCase.
+    Contains setup and multiple test methods for different components.
+    """
     def setUp(self):
+        """
+        Set up method called before each test method.
+        Initializes instances of various component classes.
+        """
         self.hooks = HooksMain()
         self.user = UserMain(username="username", password="password")
         self.retry = RetryMain()
         self.validate = ValidateMain()
         self.value = ValueMain()
+        self.queue = QueueMain()
 
     def test_Hooks(self):
+        """
+        Test method for the HooksMain component.
+        Verifies that the output contains expected strings in the correct order.
+        """
         output = StringIO()
 
         with redirect_stdout(output):
@@ -35,6 +49,10 @@ class Main(unittest.TestCase):
         self.assertIn("traceback:", result)
 
     def test_User(self):
+        """
+        Test method for the UserMain component.
+        Verifies that password change and logout operations are successful.
+        """
         output = StringIO()
 
         with redirect_stdout(output):
@@ -46,6 +64,10 @@ class Main(unittest.TestCase):
         self.assertIn("User logged out successfully", result)
 
     def test_Retry(self):
+        """
+        Test method for the RetryMain component.
+        Verifies retry behavior under different failure scenarios.
+        """
         output = StringIO()
 
         with redirect_stdout(output):
@@ -61,6 +83,10 @@ class Main(unittest.TestCase):
         self.assertIn("Attempts: 1", result)
 
     def test_Validate(self):
+        """
+        Test method for the ValidateMain component.
+        Verifies validation results and callback behavior.
+        """
         output = StringIO()
 
         with redirect_stdout(output):
@@ -75,6 +101,10 @@ class Main(unittest.TestCase):
         self.assertIn("Exception: The is_log is False", results)
 
     def test_Value(self):
+        """
+        Test method for the ValueMain component.
+        Verifies value processing and exception handling.
+        """
         output = StringIO()
 
         with redirect_stdout(output):
@@ -94,6 +124,28 @@ class Main(unittest.TestCase):
         self.assertIn("Age: 20, Score: 100", results)
         self.assertIn(None, results)
         self.assertIn("Exception: The age is 0", results)
+
+    def test_Queue(self):
+        """
+        Test method for the QueueMain component.
+        Verifies queue behavior and task completion.
+        """
+        # Create a StringIO object to capture output
+        output = StringIO()
+
+        with redirect_stdout(output):
+            self.queue.main()
+
+        result = output.getvalue()
+
+        """
+        Submission time: 0.0000s
+        Results: [1, 2, 3]
+        """
+
+        self.assertIn("Submission time: 0.0000s", result)
+        self.assertIn("Results: [1, 2, 3]", result)
+    
 
 if __name__ == "__main__":
     unittest.main()
