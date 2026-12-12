@@ -5,6 +5,7 @@ from .validate_test import Main as ValidateMain
 from .value_test import Main as ValueMain
 from .queue_test import Main as QueueMain
 from .timeout_test import Main as TimeoutMain
+from .limiter_test import Main as LimiterMain
 
 import unittest
 from io import StringIO
@@ -29,6 +30,7 @@ class Main(unittest.TestCase):
         self.value = ValueMain()
         self.queue = QueueMain()
         self.timeout = TimeoutMain()
+        self.limiter = LimiterMain()
 
     def test_Hooks(self):
         """
@@ -145,7 +147,7 @@ class Main(unittest.TestCase):
         Results: [1, 2, 3]
         """
 
-        self.assertIn("Submission time: 0.0000s", result)
+        self.assertIn(f"Submission time: {0.0000}s", result)
         self.assertIn("Results: [1, 2, 3]", result)
 
     def test_Timeout(self):
@@ -161,6 +163,20 @@ class Main(unittest.TestCase):
         result = output.getvalue()
 
         self.assertIn("All Timeout tests passed!", result)
+
+    def test_Limiter(self):
+        """
+        Test method for the LimiterMain component.
+        Verifies rate limiting behavior and exception handling.
+        """
+        output = StringIO()
+
+        with redirect_stdout(output):
+            self.limiter.main()
+
+        result = output.getvalue()
+
+        self.assertIn("All Limiter tests passed!", result)
     
 
 if __name__ == "__main__":

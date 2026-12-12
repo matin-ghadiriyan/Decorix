@@ -25,3 +25,6 @@ class UserIsNotLoggedIn(Exception):
 class TimeoutError(Exception):
     """Raised when the timeout is reached"""
     pass
+
+class RateLimitError(Exception):
+    """Raised when a function exceeds its rate limit."""

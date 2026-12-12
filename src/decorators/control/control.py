@@ -1,5 +1,6 @@
 from .retry import Retry
 from .queue import Queue
+from .limmiter import Limiter
 
 from functools import wraps
 from typing import Callable, Any, Dict
@@ -14,6 +15,7 @@ class Control():
         """
         self._retry:Retry = Retry
         self._queue:Queue = Queue()
+        self._limiter:Limiter = Limiter()
 
     def retry(self, **options:Dict) -> Retry:
         return (
@@ -21,6 +23,8 @@ class Control():
             if options else
             self._retry()
         )
+
+    def limiter(self):return self._limiter
 
     def queue(self) -> Queue:return self._queue
 
@@ -44,3 +48,5 @@ class Control():
                 finally:executor.shutdown(wait=False, cancel_futures=True)  # Shutdown the thread pool
             return wrapper  # Return the wrapper function
         return decorator
+
+    
