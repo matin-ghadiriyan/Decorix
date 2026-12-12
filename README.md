@@ -1,44 +1,56 @@
 # Decorix
 
-**Decorix** is a Python library designed to simplify function execution management through decorators.
+**Decorix** is a Python library that provides reusable decorators and tools for managing function execution.
 
-It provides reusable hooks, exception handling, retry mechanisms, validation, and user session management.
+It includes hooks, retry mechanisms, validation, asynchronous task queuing, execution timeouts, and rate limiting.
 
 ## Features
 
-- **Before Hooks:** Execute custom functions before the decorated function.
-- **After Hooks:** Execute custom functions after successful execution and access the return value.
-- **Finally Hooks:** Execute custom functions regardless of whether the decorated function succeeds or raises an exception.
-- **Exception Handler:** Capture exception details and pass them to registered handler functions.
-- **Retry:** Automatically retry failed function executions with configurable delays and backoff.
-- **Validate:** Validate multiple conditions before executing a function, with customizable exception or callback handling.
-- **User Management:** Handle user registration, login, logout, and password changes.
-- **Reusable Decorators:** Register and reuse callbacks through named keys.
-- **Metadata Preservation:** Preserve decorated function metadata using `functools.wraps`.
+- **Before:** Run registered callbacks before a function executes.
+- **After:** Run callbacks after successful execution and access the function's return value.
+- **Finally:** Run callbacks whether the decorated function succeeds or raises an exception.
+- **Handler:** Catch exceptions and pass their details to a registered callback.
+- **Retry:** Retry function execution when specified exceptions occur, with configurable delays and backoff.
+- **Validate:** Check conditions before executing a function.
+- **Value:** Collect values from validation callbacks and pass them to the decorated function.
+- **Queue:** Schedule function calls for execution in a background worker thread.
+- **Timeout:** Limit how long the caller waits for a function's result.
+- **RateLimit:** Restrict the number of function calls within a time window, with optional per-key limits.
+- **User Management:** Provide user-related operations through the user manager.
 
 ## Requirements
 
 - Python 3.10 or newer
-- Werkzeug (required by the user management module)
+- Werkzeug
 
 ## Installation
 
-Decorix is currently under development. Until its package configuration is finalized, use it from the source repository.
+Clone the repository:
 
 ```bash
 git clone https://github.com/matin-ghadiriyan/Decorix.git
 cd Decorix
 ```
 
-Install the runtime dependency:
+Install the dependency:
 
 ```bash
-pip install werkzeug
+pip install Werkzeug
 ```
 
-## Usage
+> Decorix is under active development. Its API and packaging configuration may change.
 
-### Initialize Decorix
+## Getting Started
+
+Create a `Control` instance to access the execution-control decorators:
+
+```python
+from src.decorators.control import Control
+
+control = Control()
+```
+
+The main `Decorix` class provides hooks, validation, value handling, and user management:
 
 ```python
 from src import Decorix
@@ -48,15 +60,15 @@ app = Decorix()
 
 ## Hooks
 
-Decorix provides four hook mechanisms: `Before`, `After`, `Finally`, and `Handler`.
+Decorix provides four hook mechanisms.
 
-### 1. Before Hook
+### Before
 
-Executes registered callbacks before the decorated function.
+Runs a registered callback before the decorated function.
 
 ```python
 app.before().register(
-    start=lambda: print("Starting execution...")
+    start=lambda: print("Starting...")
 )
 
 @app.before().before("start")
@@ -66,11 +78,9 @@ def worker():
 worker()
 ```
 
-### 2. After Hook
+### After
 
-Executes registered callbacks after successful function execution.
-
-The callback receives the original function's return value.
+Runs a callback after successful execution. The callback receives the function's return value.
 
 ```python
 app.after().register(
@@ -84,9 +94,9 @@ def worker():
 worker()
 ```
 
-### 3. Finally Hook
+### Finally
 
-Executes registered callbacks when the decorated function finishes, whether it succeeds or raises an exception.
+Runs a callback when the decorated function finishes, whether it succeeds or raises an exception.
 
 ```python
 app._finally().register(
@@ -101,88 +111,41 @@ def worker():
 worker()
 ```
 
-### 4. Exception Handler
+### Handler
 
-The Handler mechanism captures exceptions and passes their information to a registered callback.
+Catches exceptions and sends their information to a registered callback.
 
 ```python
-app.handler().register(
-    error=lambda error, message, traceback, exception: print(
-        f"Error: {error}",
-        f"Message: {message}",
-        f"Traceback: {traceback}",
-        f"Exception: {exception}",
-        sep="\n"
-    )
-)
+def handle_error(**details):
+    print("Type:", details["error"])
+    print("Message:", details["message"])
+
+app.handler().register(error=handle_error)
 
 @app.handler().handler("error")
 def worker():
-    return 12 + "hello"
+    return 10 / 0
 
 worker()
 ```
 
-The callback receives four arguments:
+The handler receives these keyword arguments:
 
-| Argument | Description |
+| Key | Description |
 |---|---|
-| `error` | Exception class name. |
-| `message` | Exception message. |
-| `traceback` | Full traceback as a string. |
-| `exception` | Original exception object. |
+| `error` | Exception class name |
+| `exception` | Original exception object |
+| `message` | Exception message |
+| `traceback` | Formatted traceback |
 
-**Note:** The current Handler implementation processes the exception through the registered callback and does not re-raise it.
-
-## Combining Hooks
-
-Different hooks can be applied to the same function.
-
-```python
-app.before().register(
-    start=lambda: print("Before execution")
-)
-
-app.after().register(
-    result=lambda value: print("Result:", value)
-)
-
-app._finally().register(
-    finish=lambda: print("Execution finished")
-)
-
-@app.before().before("start")
-@app.after().after("result")
-@app._finally()._finally("finish")
-def worker():
-    print("Working...")
-    return "Completed"
-
-worker()
-```
-
-For a successful execution, the lifecycle is:
-
-```text
-Before
-  |
-Original Function
-  |
-After
-  |
-Finally
-```
-
-If the original function raises an exception, the After callback is not executed, but the Finally callback still runs.
+The current Handler implementation handles the exception through the callback and does not re-raise it.
 
 ## Retry
 
-The `Retry` class provides automatic retry functionality for functions that raise specified exceptions.
+Retry a function when it raises one of the configured exception types.
 
 ```python
-from src.decorators.control import Retry
-
-retry = Retry()
+retry = control.retry()
 
 @retry.retry(
     delay=1,
@@ -198,46 +161,24 @@ def connect():
 connect()
 ```
 
-### Retry Parameters
-
 | Parameter | Description | Default |
-|---|---|---|
-| `delay` | Initial waiting time between attempts. | `2` |
-| `times` | Maximum total number of attempts, including the first execution. | `3` |
-| `exception` | Exception types that trigger another attempt. | `(Exception,)` |
-| `backoff` | Amount added to the waiting time after each failed attempt. | `1` |
-| `max_delay` | Maximum waiting time between attempts. | `3` |
+|---|---|---:|
+| `delay` | Initial delay between attempts | `2` |
+| `times` | Maximum total attempts, including the first call | `3` |
+| `exception` | Exception types that trigger a retry | `(Exception,)` |
+| `backoff` | Amount added to the delay after a failed attempt | `1` |
+| `max_delay` | Maximum delay between attempts | `3` |
 
-You can also configure retry options for individual decorators:
+## Validate
 
-```python
-@retry.retry(
-    delay=1,
-    times=5,
-    exception=(ConnectionError, TimeoutError),
-    backoff=2,
-    max_delay=10
-)
-def request():
-    ...
-```
-
-## Validate Decorator
-
-The `validate` decorator checks multiple conditions before executing a function.
-
-Conditions are evaluated in the order they are registered. If a condition returns a falsy value, validation stops and the specified error handler is executed.
-
-### Usage
+Run validation callbacks before executing a function. If a condition returns a falsy value, execution stops and the configured exception or callback is used.
 
 ```python
 def is_logged_in():
     return True
 
-
 def is_active():
     return True
-
 
 @app.validate(
     error=ValueError,
@@ -245,162 +186,143 @@ def is_active():
     is_active=is_active
 )
 def dashboard():
-    return "Welcome to your dashboard!"
-
+    return "Welcome!"
 
 print(dashboard())
 ```
 
-### Error Handling
-
-The `error` argument accepts either an exception class or a callback function.
-
-**1. Using an Exception**
-
-If a condition fails, the specified exception is raised.
+A callback can be used instead of an exception class:
 
 ```python
+def handle_validation_error(name, function, result):
+    print(f"{name} failed: {result}")
+
 @app.validate(
-    error=ValueError,
+    error=handle_validation_error,
     is_logged_in=lambda: False
 )
 def dashboard():
     return "Welcome!"
 ```
 
-Example exception:
+## Value
 
-```text
-ValueError: The is_logged_in is False
-```
-
-**2. Using a Callback**
-
-If a condition fails, the callback is called with three arguments:
-
-| Argument | Description |
-|---|---|
-| `name` | Name of the failed condition. |
-| `function` | The condition function. |
-| `result` | The returned value of the condition. |
+The `value` decorator obtains values from callbacks and passes them to the decorated function as keyword arguments.
 
 ```python
-def handle_error(name, function, result):
-    print(f"{name} is {result}")
-
-
-@app.validate(
-    error=handle_error,
-    is_logged_in=lambda: False
+@app.value(
+    username=lambda: "matin",
+    role=lambda: "admin"
 )
-def dashboard():
-    return "Welcome!"
+def create_profile(username, role):
+    return {
+        "username": username,
+        "role": role
+    }
+
+print(create_profile())
 ```
 
-Output:
+A falsy value triggers the configured error behavior. The default exception is `KeyIsNotInDictionary`.
 
-```text
-is_logged_in is False
+## Queue
+
+The Queue component schedules function calls for execution by a background worker thread.
+
+```python
+queue = control.queue()
+
+@queue.put
+def send_notification(username):
+    print(f"Notification sent to {username}")
+
+send_notification("matin")
+
+# Wait until queued tasks have been processed.
+queue.join()
 ```
 
-### Behavior
+`put` returns a wrapper that enqueues the function call. `join` waits for all currently queued tasks to finish.
 
-- Conditions are executed without arguments.
-- Conditions are evaluated in registration order.
-- The first falsy result stops further validation.
-- If an exception class is provided, it is raised when validation fails.
-- If a callback is provided, it receives the failed condition's name, function, and result.
-- If all conditions pass, the decorated function executes normally.
+## Timeout
+
+Timeout limits how long the caller waits for a function's result.
+
+```python
+@control.timeout(seconds=2)
+def fetch_data():
+    # Perform an operation.
+    return "Data received"
+
+print(fetch_data())
+```
+
+If the timeout is reached, Decorix raises its custom `TimeoutError`.
+
+**Important:** Python threads cannot be forcibly stopped safely. A timed-out function may continue running in its worker thread even after the caller receives the timeout exception.
+
+## RateLimit
+
+RateLimit restricts how many times a function can be called within a specified time period.
+
+```python
+limiter = control.limiter()
+
+@limiter.limit(calls=5, period=10)
+def get_data():
+    return "Data"
+```
+
+The example permits up to five calls in a rolling ten-second window.
+
+### Per-key rate limiting
+
+Use `key` to maintain independent limits for different users or other identifiers.
+
+```python
+@limiter.limit(
+    calls=2,
+    period=10,
+    key=lambda user_id: user_id
+)
+def get_profile(user_id):
+    return {"user_id": user_id}
+```
+
+In this example, each `user_id` has its own call history. Reaching the limit for one user does not consume another user's quota.
+
+If the limit is exceeded, Decorix raises `RateLimitError`.
 
 ## User Management
 
-Decorix includes a user management mechanism supporting registration, login, logout, and password changes.
-
-### User Registration
+The `Decorix` application exposes user-related operations through `app.user()`.
 
 ```python
-class Account(app.Model):
-    def __init__(self, username, password):
-        super().__init__(username, password)
-
-
-@app.user().register
-def register():
-    return Account("matin", "password123")
-
-
-register()
+user_manager = app.user()
 ```
 
-### Login
-
-```python
-app.user().login("matin", "password123")
-```
-
-### Login Protection
-
-The `is_logging` decorator checks whether a user is logged in.
-
-```python
-@app.user().is_logging("matin")
-def dashboard():
-    print("Welcome!")
-
-
-dashboard()
-```
-
-### Password Change
-
-```python
-app.user().change_password(
-    username="matin",
-    old_password="password123",
-    new_password="new_password"
-)
-```
-
-### Logout
-
-Register a callback to execute when the user logs out:
-
-```python
-@app.user().register_logout
-def logout_callback():
-    print("User logged out successfully")
-```
-
-Then log out:
-
-```python
-app.user().logout("matin")
-```
+The user manager provides registration, login, logout, login-state checking, and password-change functionality. Refer to the current implementation for the exact method signatures.
 
 ## Testing
 
-Decorix uses Python's built-in `unittest` framework.
-
-Run the test suite from the project root:
+Run the test suite from the repository root:
 
 ```bash
 python -m unittest test.run -v
 ```
 
-The tests currently cover:
+Individual test modules can also be run with Python's module execution:
 
-- Hook execution
-- Exception handling
-- User management operations
-- Retry behavior
-- Validate success and failure scenarios
+```bash
+python -m test.limiter_test
+```
 
 ## Project Status
 
 **Development Status: Alpha**
 
-Decorix is actively being developed. Its API and features may change in future releases.
+Decorix is actively being developed. Features, APIs, and internal structures may change.
 
 ## License
 
-License information will be added when the project license is established.
+A license has not yet been specified. Check the repository for updates before using or redistributing the project.
